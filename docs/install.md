@@ -81,3 +81,17 @@ ls -l ~/.dsh/skills/
 ```
 
 应该是软链，指向仓库里的 `skills/<name>`。不是链接或指向失效时重新跑安装器。
+
+### 换仓库位置后链接还指着旧路径
+
+典型症状：`ls -l ~/.dsh/skills/sentinel` 指向一个已经不存在的目录，或者
+profile 的 `package.json` 里 `link:` 还是老路径。
+
+重跑安装器即可，它会刷新链接并重新登记依赖：
+
+```bash
+cd /新位置/dsh-plugins && ./install.sh sentinel
+```
+
+> 仓库从 `dsh-sentinel` 改名为 `dsh-plugins` 之后，旧的安装会留下指向旧路径的链接。
+> 重跑一次就修好了。
