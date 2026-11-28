@@ -1,4 +1,4 @@
-# 在 macOS 上部署
+# 在 macOS 上部署 Sentinel
 
 从零到能用的完整步骤。已经装好 DSH 的话跳到[第 3 步](#3-安装-sentinel-模式)。
 
@@ -9,25 +9,23 @@
 dsh --version
 
 # profile 在哪（默认 desktop）
-echo "${DSH_HOME:-$HOME/.dsh}/profiles"
 ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 ```
 
-如果 `dsh` 不在 PATH 里，先找到它的安装位置再加进去。macOS 上桌面版通常在
-`/Applications/DeepSeek Harness.app`，CLI 由 npm 全局装的则是 `~/.npm-global/bin/dsh` 之类。
+如果 `dsh` 不在 PATH 里，先找到它的安装位置再加进去。
 
 **不需要**装 Go、Node、zstd —— rollout 工具是预编译的单文件二进制。
 
-## 1. 克隆到一个不会随手删的地方
+## 1. 克隆总仓库
 
 ```bash
-git clone https://github.com/Luolattee26/dsh-sentinel.git /tmp/dsh-sentinel
+git clone https://github.com/Luolattee26/dsh-plugins.git ~/src/dsh-plugins
 ```
 
-> `/tmp` 在 macOS 上重启会被清空。**不要**放在 `/tmp`，或者放之前先想清楚——
-> preset 是用 `link:` 装进 profile 的，**源目录被删，DSH 就起不来**。
+> **不要**放在 `/tmp`（macOS 重启会清空）。bundle 是用 `link:` 装进 profile 的，
+> **源目录被删，DSH 就起不来**。
 >
-> 推荐：`~/Applications/dsh-sentinel` 或 `~/src/dsh-sentinel`。
+> 推荐：`~/src/dsh-plugins` 或 `~/Applications/dsh-plugins`。
 
 ## 2. 选一个 profile
 
@@ -39,24 +37,26 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 dsh --profile desktop --from-default-profile web
 ```
 
-Sentinel 是加进现有 profile 的**一个模式**，不是独立 profile。你平时开 DSH 用哪个 profile，
+Sentinel 是加进现有 profile 的**一个 mode**，不是独立 profile。你平时开 DSH 用哪个 profile，
 就装到哪个。
 
 ## 3. 安装 Sentinel 模式
 
 ```bash
-cd ~/src/dsh-sentinel        # 换成你的实际路径
-chmod +x install.sh scripts/*.sh
-./install.sh
+cd ~/src/dsh-plugins
+chmod +x install.sh modes/sentinel/scripts/*.sh
+
+./install.sh sentinel        # 只装 Sentinel
+# 或 ./install.sh            # 装这个仓库里的全部
 ```
 
 装到别的 profile：
 
 ```bash
-DSH_PROFILE=myprofile ./install.sh
+DSH_PROFILE=myprofile ./install.sh sentinel
 ```
 
-脚本做四件事：把 `modes/sentinel` 链进 profile、把 skill 链到 `~/.dsh/skills/sentinel`、
+安装器做四件事：把 `modes/sentinel` 链进 profile、把 skill 链到 `~/.dsh/skills/sentinel`、
 给二进制加执行权限并去掉 quarantine 标记、跑一遍自检。
 
 ## 4. 重启 DSH 并验证
@@ -64,19 +64,19 @@ DSH_PROFILE=myprofile ./install.sh
 preset 在 DSH 启动时读取，**不重启看不到 Sentinel 模式**。
 
 ```bash
-# 方式一：用自带脚本逐项检查
+# 方式一：自带脚本逐项检查
 ./scripts/verify.sh
 
 # 方式二：直接看配置里有没有
 dsh --profile desktop --dump-config | grep preset-sentinel
 ```
 
-看到 `preset-sentinel` 就说明装载成功。然后在 DSH 里新建会话，**模式下拉里应出现 Sentinel**。
+看到 `preset-sentinel` 就说明装载成功。新建会话时**模式下拉里应出现 Sentinel**。
 
 ## 5. 建一个交接区
 
 ```bash
-./scripts/init-handoff.sh ~/projects/litepan
+modes/sentinel/scripts/init-handoff.sh ~/projects/litepan
 ```
 
 产出 `~/projects/.litepan-sentinel/`，里面是 `project.yml`。
@@ -92,7 +92,7 @@ dsh --profile desktop --dump-config | grep preset-sentinel
 
 ```bash
 cd "${DSH_HOME:-$HOME/.dsh}/profiles/desktop"
-dsh plugin --profile desktop add /path/to/dsh-sentinel/modes/sentinel
+dsh plugin --profile desktop add ~/src/dsh-plugins/modes/sentinel
 ```
 
 然后确认 `package.json` 里两处都有：
@@ -100,7 +100,7 @@ dsh plugin --profile desktop add /path/to/dsh-sentinel/modes/sentinel
 ```json
 {
   "dependencies": {
-    "@local/dsh-sentinel-preset": "link:/path/to/dsh-sentinel/modes/sentinel"
+    "@local/dsh-sentinel-preset": "link:/Users/you/src/dsh-plugins/modes/sentinel"
   },
   "dsh": {
     "profile": {
@@ -135,7 +135,7 @@ xattr -d com.apple.quarantine modes/sentinel/skills/sentinel/scripts/bin/codex-r
 `install.sh` 已经做了这步。如果仍被拦，是下载路径带了隔离属性：
 
 ```bash
-xattr -dr com.apple.quarantine ~/src/dsh-sentinel
+xattr -dr com.apple.quarantine ~/src/dsh-plugins
 ```
 
 ### selftest 报"未找到任何 rollout 文件"
@@ -149,7 +149,7 @@ xattr -dr com.apple.quarantine ~/src/dsh-sentinel
 
 ```bash
 cd ~/.dsh/profiles/desktop
-dsh plugin --profile desktop add /新路径/dsh-sentinel/modes/sentinel
+dsh plugin --profile desktop add /新路径/dsh-plugins/modes/sentinel
 ```
 
 实在不行，从 `package.json` 里删掉 `@local/dsh-sentinel-preset` 两处，DSH 就能起来，
@@ -158,11 +158,12 @@ dsh plugin --profile desktop add /新路径/dsh-sentinel/modes/sentinel
 ## 卸载
 
 ```bash
-cd ~/src/dsh-sentinel
-./install.sh --uninstall
+cd ~/src/dsh-plugins
+./install.sh --uninstall sentinel   # 只卸 Sentinel
+./install.sh --uninstall            # 卸全部
 ```
 
-会从 profile 移除依赖并删掉 skill 链接。仓库目录可自行删除。
+之后仓库目录可自行删除。
 
 ## 已知未验证项
 
@@ -171,13 +172,14 @@ macOS 的**二进制是交叉编译产物**：Mach-O 格式、arm64 / x86_64 架
 但没在真机上运行过。首次跑 `./scripts/verify.sh` 如果只有"没有 Codex 记录"这一条提示，
 其余全通过，就说明部署是对的。
 
-**shell 脚本本身也没有被执行验证过。** 开发环境（Windows 上的沙箱）禁止 Git 起子进程，
-`bash -n` 都跑不起来。已做的替代检查：
+**shell 脚本本身也没有被执行验证过。** 开发环境（Windows 沙箱）里所有 bash 都起不来：
+Git Bash、scoop 的 `sh` 都报 `couldn't create signal pipe`，WSL 被拒，`bash -n` 也跑不了。
+已做的替代检查：
 
-- 四个 `.sh` 都有 `#!/usr/bin/env bash`
+- 所有 `.sh` 都有 `#!/usr/bin/env bash`
 - 全部以 `set -euo pipefail` 开头
-- 逐行审查过，无 bash 4+ 专有语法（macOS 自带的是 bash 3.2）
+- 逐行审查过，无 bash 4+ 专有语法（macOS 自带的是 bash 3.2）；空数组展开用了
+  `${PLUGINS[@]+"${PLUGINS[@]}"}`，避免 `set -u` 下未定义变量报错
 - clone 后换行符确认为 LF、`install.sh` 与 `build.sh` 的 git 模式为 100755
 
 如果 `./install.sh` 报语法错误，把行号和错误贴出来——那是真 bug，不是环境差异。
-

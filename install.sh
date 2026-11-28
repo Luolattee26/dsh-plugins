@@ -1,142 +1,188 @@
 #!/usr/bin/env bash
-# DSH Sentinel 安装脚本（macOS / Linux）
+# DSH Plugins 总安装器
 #
-# 做四件事：
-#   1. 把 modes/sentinel 作为 bundle 链接进 DSH profile
-#   2. 把 skill 链接进 ~/.dsh/skills/sentinel（DSH 的默认用户技能根）
-#   3. 给二进制加执行权限（macOS 首次运行还要去掉 quarantine）
-#   4. 自检：preset 出现在 profile 里、rollout 工具能跑
+#   ./install.sh                    安装全部
+#   ./install.sh sentinel           只装 sentinel
+#   ./install.sh --uninstall        卸载全部
+#   ./install.sh --uninstall sentinel
+#   ./install.sh --list             列出可装项
 #
-# 幂等：重复运行只会刷新链接。
-# 卸载：./install.sh --uninstall
+# 每个条目是一个 bundle（目录里有 package.json + cordis.patch.yml），
+# 装进 DSH profile 的方式是 pnpm 的 link: 依赖 + 登记到 dsh.profile.bundles。
 
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODE_DIR="$REPO_DIR/modes/sentinel"
 PROFILE="${DSH_PROFILE:-desktop}"
 DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
 PROFILE_DIR="$DSH_HOME/profiles/$PROFILE"
 SKILLS_ROOT="$DSH_HOME/skills"
 
+# 条目表：type|display|path|bundle-name
+MODES=(
+  "mode|sentinel|modes/sentinel|@local/dsh-sentinel-preset"
+)
+PLUGINS=()
+
 info() { printf '\033[36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m[!]\033[0m %s\n' "$*"; }
 die()  { printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 
-# ---------- 卸载 ----------
+all_entries() {
+  local e
+  for e in "${MODES[@]}"; do echo "$e"; done
+  for e in "${PLUGINS[@]+"${PLUGINS[@]}"}"; do echo "$e"; done
+}
 
-if [ "${1:-}" = "--uninstall" ]; then
-  info "从 profile '$PROFILE' 移除 sentinel bundle"
+find_entry() {
+  local want="$1" e name
+  # 逐行读，避免 `for x in $(...)` 在路径含空格时被拆词
+  while IFS= read -r e; do
+    name="$(printf '%s' "$e" | cut -d'|' -f2)"
+    if [ "$name" = "$want" ]; then
+      printf '%s\n' "$e"
+      return 0
+    fi
+  done <<EOF
+$(all_entries)
+EOF
+  return 1
+}
+
+require_dsh() {
+  command -v dsh >/dev/null 2>&1 || die "找不到 dsh 命令。请先安装 DeepSeek Harness，或把 dsh 加入 PATH。"
+  [ -d "$PROFILE_DIR" ] || die "找不到 profile '$PROFILE'（$PROFILE_DIR）
+创建：dsh --profile $PROFILE --from-default-profile web
+或换一个：DSH_PROFILE=<名字> ./install.sh"
+}
+
+# ---------- 动作 ----------
+
+do_list() {
+  printf '%-10s %-10s %s\n' "名称" "类型" "路径"
+  local e type name
+  while IFS= read -r e; do
+    [ -z "$e" ] && continue
+    type="$(printf '%s' "$e" | cut -d'|' -f1)"
+    name="$(printf '%s' "$e" | cut -d'|' -f2)"
+    printf '%-10s %-10s %s\n' "$name" "$type" "$(printf '%s' "$e" | cut -d'|' -f3)"
+  done <<EOF
+$(all_entries)
+EOF
+  echo
+  echo "用法：./install.sh [名称]    ./install.sh --uninstall [名称]"
+}
+
+install_entry() {
+  local entry="$1"
+  local type name path pkg
+  type="$(echo "$entry" | cut -d'|' -f1)"
+  name="$(echo "$entry" | cut -d'|' -f2)"
+  path="$REPO_DIR/$(echo "$entry" | cut -d'|' -f3)"
+  pkg="$(echo "$entry" | cut -d'|' -f4)"
+
+  [ -d "$path" ] || { warn "$name: 目录不存在（$path），跳过"; return 0; }
+  [ -f "$path/package.json" ] || { warn "$name: 缺 package.json，跳过"; return 0; }
+
+  info "安装 $type '$name'"
+  ( cd "$PROFILE_DIR" && dsh plugin --profile "$PROFILE" add "$path" ) \
+    || { warn "$name: dsh plugin add 失败，跳过"; return 0; }
+
+  if grep -q "\"$pkg\"" "$PROFILE_DIR/package.json"; then
+    info "  $pkg 已登记"
+  else
+    warn "  package.json 里没有 $pkg —— 需手动加入 dsh.profile.bundles"
+  fi
+
+  # mode 的 skill 要链到 DSH 的默认技能根，否则 agent 看不到流程说明
+  local skill_src="$path/skills/$name"
+  if [ -d "$skill_src" ]; then
+    mkdir -p "$SKILLS_ROOT"
+    local link="$SKILLS_ROOT/$name"
+    if [ -L "$link" ]; then
+      ln -sfn "$skill_src" "$link"
+      info "  skill 链接已刷新 -> $skill_src"
+    elif [ -e "$link" ]; then
+      warn "  $link 已存在且不是链接，跳过（如需替换请先手动移走）"
+    else
+      ln -sfn "$skill_src" "$link"
+      info "  skill 已链接 -> $skill_src"
+    fi
+  fi
+
+  # 平台相关的收尾
+  local bin_dir="$skill_src/scripts/bin"
+  if [ -d "$bin_dir" ]; then
+    chmod +x "$bin_dir"/codex-rollout-* 2>/dev/null || true
+    if [ "$(uname -s)" = "Darwin" ]; then
+      xattr -d com.apple.quarantine "$bin_dir"/codex-rollout-darwin-* 2>/dev/null || true
+    fi
+  fi
+}
+
+uninstall_entry() {
+  local entry="$1"
+  local name path pkg
+  name="$(echo "$entry" | cut -d'|' -f2)"
+  path="$REPO_DIR/$(echo "$entry" | cut -d'|' -f3)"
+  pkg="$(echo "$entry" | cut -d'|' -f4)"
+
+  info "卸载 '$name'"
   if [ -f "$PROFILE_DIR/package.json" ]; then
-    ( cd "$PROFILE_DIR" && dsh plugin --profile "$PROFILE" remove @local/dsh-sentinel-preset ) \
-      || warn "dsh plugin remove 失败，可手动编辑 $PROFILE_DIR/package.json"
+    ( cd "$PROFILE_DIR" && dsh plugin --profile "$PROFILE" remove "$pkg" ) \
+      || warn "  dsh plugin remove 失败，可手动编辑 $PROFILE_DIR/package.json"
+  fi
+  local link="$SKILLS_ROOT/$name"
+  [ -L "$link" ] && rm -f "$link" && info "  skill 链接已移除"
+}
+
+verify() {
+  info "自检"
+  if dsh --profile "$PROFILE" --dump-config 2>/dev/null | grep -q 'preset-sentinel'; then
+    info "  preset-sentinel 已出现在 profile 配置里"
   else
-    warn "找不到 $PROFILE_DIR/package.json"
+    warn "  dump-config 里没看到 preset-sentinel。检查 dsh.profile.bundles，然后重启 DSH。"
   fi
-  if [ -L "$SKILLS_ROOT/sentinel" ]; then
-    rm -f "$SKILLS_ROOT/sentinel"
-    info "已移除 skill 链接"
-  fi
-  info "完成。仓库目录可自行删除。"
-  exit 0
-fi
+}
 
-# ---------- 前置检查 ----------
+# ---------- 入口 ----------
 
-info "仓库位置: $REPO_DIR"
-[ -d "$MODE_DIR" ] || die "找不到 $MODE_DIR，请在仓库根目录运行"
+UNINSTALL=0
+TARGET=""
 
-if ! command -v dsh >/dev/null 2>&1; then
-  die "找不到 dsh 命令。请先安装 DeepSeek Harness，或把 dsh 加入 PATH。"
-fi
-info "dsh: $(command -v dsh)"
-
-if [ ! -d "$PROFILE_DIR" ]; then
-  die "找不到 profile '$PROFILE'（$PROFILE_DIR）。
-可先创建：dsh --profile $PROFILE --from-default-profile web
-或用 --profile 指定已有 profile：DSH_PROFILE=<名字> ./install.sh"
-fi
-
-# ---------- 1. 链接 bundle 进 profile ----------
-
-info "把 sentinel bundle 链入 profile '$PROFILE'"
-# dsh plugin 转发给 pnpm；对一个本地目录执行 add 会写成 link: 依赖
-( cd "$PROFILE_DIR" && dsh plugin --profile "$PROFILE" add "$MODE_DIR" ) \
-  || die "dsh plugin add 失败。可手动在 $PROFILE_DIR 执行 pnpm add link:$MODE_DIR"
-
-# 注册到 dsh.profile.bundles（add 只装依赖，不一定登记 bundle）
-if ! grep -q 'dsh-sentinel-preset' "$PROFILE_DIR/package.json"; then
-  warn "package.json 里没有 dsh-sentinel-preset，需手动把 \"@local/dsh-sentinel-preset\" 加入 dsh.profile.bundles"
-else
-  info "package.json 已登记"
-fi
-
-# ---------- 2. 链接 skill ----------
-
-info "链接 skill 到 $SKILLS_ROOT/sentinel"
-mkdir -p "$SKILLS_ROOT"
-if [ -e "$SKILLS_ROOT/sentinel" ] && [ ! -L "$SKILLS_ROOT/sentinel" ]; then
-  warn "$SKILLS_ROOT/sentinel 已存在且不是链接，跳过（如需替换请先手动移走）"
-else
-  ln -sfn "$MODE_DIR/skills/sentinel" "$SKILLS_ROOT/sentinel"
-  info "已链接 -> $MODE_DIR/skills/sentinel"
-fi
-
-# ---------- 3. 二进制权限 ----------
-
-BIN_DIR="$MODE_DIR/skills/sentinel/scripts/bin"
-if [ -d "$BIN_DIR" ]; then
-  chmod +x "$BIN_DIR"/codex-rollout-* 2>/dev/null || true
-  case "$(uname -s)" in
-    Darwin)
-      # Gatekeeper：去掉下载标记，否则首次运行会被拦
-      xattr -d com.apple.quarantine "$BIN_DIR"/codex-rollout-darwin-* 2>/dev/null || true
-      ARCH="$(uname -m)"
-      if [ "$ARCH" = "arm64" ]; then TOOL="$BIN_DIR/codex-rollout-darwin-arm64"
-      else TOOL="$BIN_DIR/codex-rollout-darwin-amd64"; fi
-      ;;
-    *)
-      TOOL="$BIN_DIR/codex-rollout-linux-amd64"
-      ;;
+for arg in "$@"; do
+  case "$arg" in
+    --help|-h) sed -n '2,12p' "$0"; exit 0 ;;
+    --uninstall) UNINSTALL=1 ;;
+    --list) do_list; exit 0 ;;
+    -*) die "未知选项：$arg" ;;
+    *) TARGET="$arg" ;;
   esac
-  info "rollout 工具: $TOOL"
+done
+
+if [ -n "$TARGET" ]; then
+  ENTRY="$(find_entry "$TARGET")" || die "没有名为 '$TARGET' 的条目。用 --list 看可装项。"
+  require_dsh
+  if [ "$UNINSTALL" -eq 1 ]; then uninstall_entry "$ENTRY"; else install_entry "$ENTRY"; fi
 else
-  warn "找不到 $BIN_DIR，跳过权限设置"
-  TOOL=""
+  require_dsh
+  while IFS= read -r e; do
+    [ -z "$e" ] && continue
+    if [ "$UNINSTALL" -eq 1 ]; then uninstall_entry "$e"; else install_entry "$e"; fi
+  done <<EOF
+$(all_entries)
+EOF
 fi
 
-# ---------- 4. 自检 ----------
-
-info "自检：preset 是否被 DSH 识别"
-if dsh --profile "$PROFILE" --dump-config 2>/dev/null | grep -q 'preset-sentinel'; then
-  info "preset-sentinel 已出现在 profile 配置里"
-else
-  warn "dump-config 里没看到 preset-sentinel。
-检查 $PROFILE_DIR/package.json 的 dsh.profile.bundles 是否包含 \"@local/dsh-sentinel-preset\"，
-然后重启 DSH。"
-fi
-
-if [ -n "${TOOL:-}" ] && [ -x "$TOOL" ]; then
-  info "自检：rollout 工具"
-  if "$TOOL" selftest >/dev/null 2>&1; then
-    info "selftest 通过"
-  else
-    warn "selftest 未通过，手动看详情：$TOOL selftest"
-  fi
-fi
+[ "$UNINSTALL" -eq 0 ] && verify
 
 cat <<'EOF'
 
 ────────────────────────────────────────
-安装完成。
-
-接下来：
+下一步：
   1. 重启 DSH（preset 在启动时读取）
   2. 新建会话，模式选 Sentinel
   3. 工作区指向「交接区」，不是项目目录
-     （交接区可这样建：./scripts/init-handoff.sh <项目根>）
-
-验证：
-  dsh --profile desktop --dump-config | grep preset-sentinel
+     建交接区：modes/sentinel/scripts/init-handoff.sh <项目根>
 ────────────────────────────────────────
 EOF
