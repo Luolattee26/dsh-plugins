@@ -13,27 +13,51 @@
 
 ## 装
 
-```bash
-git clone https://github.com/Luolattee26/dsh-plugins.git ~/src/dsh-plugins
-cd ~/src/dsh-plugins && ./install.sh
+Windows（PowerShell）：
+
+```powershell
+irm https://raw.githubusercontent.com/Luolattee26/dsh-plugins/main/bootstrap.ps1 | iex
 ```
 
-装完**重启 DSH**，新建会话时模式下拉里出现 Sentinel。
+macOS / Linux：
 
-一条命令，不用点界面。装的东西都在 `~/.dsh` 里：`modes/sentinel`、
-`cordis.patch.yml` 里的一段登记、一条 skill 链接——所以 **clone 可以删**，
-升级时再 clone 一次跑一遍即可。
+```bash
+curl -fsSL https://raw.githubusercontent.com/Luolattee26/dsh-plugins/main/bootstrap.sh | bash
+```
 
-| | |
+一条命令，不用点界面：取一份代码到临时目录 → 装进 `~/.dsh` → 把临时目录删掉。
+装的东西都在 `~/.dsh` 里（`modes/sentinel`、`cordis.patch.yml` 里的一段登记、一条 skill 链接），
+所以**不用给仓库找地方，装完也不留副本**。装完**重启 DSH**，新建会话时模式下拉里出现 Sentinel。
+
+| 想做 | 怎么做 |
 |---|---|
-| 只装一个 | `./install.sh sentinel` |
-| 列出可装项 | `./install.sh --list` |
-| 卸载 | `./install.sh --uninstall [名称]` |
-| 装后自检 | `./scripts/verify.sh`（macOS / Linux） |
-| Windows | `.\install.ps1`，参数相同；自检 `.\scripts\verify.ps1` |
+| 只装一个 | `bootstrap.ps1 -Name sentinel` / `bootstrap.sh sentinel` |
+| 列出可装项 | 在取到的代码里跑 `./install.sh --list` |
+| 卸载 | `bootstrap.ps1 -Uninstall` / `bootstrap.sh --uninstall` |
+| 装后自检 | `./scripts/verify.sh`（macOS / Linux）、`.\scripts\verify.ps1`（Windows） |
 | 想出现在「插件」页 | `./install.sh --bundle`（代价：仓库不能删） |
 
 细节与排错见 [安装与排错](docs/install.md)。
+
+<details>
+<summary><b>不想把远程脚本直接交给 iex / bash</b></summary>
+
+先存下来看一眼：
+
+```powershell
+irm https://raw.githubusercontent.com/Luolattee26/dsh-plugins/main/bootstrap.ps1 -OutFile bootstrap.ps1
+.\bootstrap.ps1
+```
+
+或者自己取代码，装完删掉：
+
+```powershell
+git clone --depth 1 https://github.com/Luolattee26/dsh-plugins.git "$env:TEMP\dsh-plugins"
+& "$env:TEMP\dsh-plugins\install.ps1"
+Remove-Item "$env:TEMP\dsh-plugins" -Recurse -Force
+```
+
+</details>
 
 <details>
 <summary><b>仓库能不能删</b></summary>

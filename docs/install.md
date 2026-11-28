@@ -5,6 +5,20 @@
 
 ## 命令
 
+不想先取代码，用引导脚本（取临时副本 → 装 → 删临时副本）：
+
+```powershell
+# Windows
+irm https://raw.githubusercontent.com/Luolattee26/dsh-plugins/main/bootstrap.ps1 | iex
+```
+
+```bash
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/Luolattee26/dsh-plugins/main/bootstrap.sh | bash
+```
+
+已经有代码（自己的 clone、下载的 zip）就在仓库里跑：
+
 ```bash
 ./install.sh                  # 一键装
 ./install.sh sentinel         # 只装这一个
@@ -12,7 +26,14 @@
 ./install.sh --list           # 看可装项
 ```
 
-Windows 等价：`.\install.ps1`、`.\install.ps1 -Uninstall`、`.\install.ps1 -List`。
+Windows 等价：`.\install.ps1`、`.\install.ps1 -Uninstall`、`.\install.ps1 -List`；
+引导脚本是 `bootstrap.ps1`（参数 `-Name sentinel`、`-Uninstall`、`-Keep`）。
+
+### 为什么不用选一个 clone 位置
+
+安装器把模式复制进 `~/.dsh`，之后不再引用代码目录，所以没必要给仓库找个"家"，
+更不该默认塞进 `~/src` 这种开发者习惯里。`bootstrap` 就是把这一层替你做了：
+临时目录在系统 temp 下，装完就删；想自己来就随便放，装完删掉即可。
 
 | 环境变量 | 默认 | 作用 |
 |---|---|---|
@@ -152,8 +173,11 @@ ls -l ~/.dsh/skills/
 ### 卸载
 
 ```bash
-./install.sh --uninstall
+./install.sh --uninstall              # 在代码目录里
+bootstrap.sh --uninstall              # 或者用引导脚本，不用留代码
 ```
+
+（Windows：`.\install.ps1 -Uninstall` / `bootstrap.ps1 -Uninstall`。）
 
 删掉登记那一段、`~/.dsh/modes/<名字>`、skill 链接；`cordis.patch.yml` 里如果只剩我们
 那一段，文件会一并删掉，别人的内容会保留。

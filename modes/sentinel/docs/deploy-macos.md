@@ -1,6 +1,6 @@
 # 在 macOS 上部署 Sentinel
 
-从零到能用的完整步骤。已经装好 DSH 的话跳到[第 2 步](#2-装)。
+从零到能用的完整步骤。已经装好 DSH 的话跳到[第 1 步](#1-装)。
 
 ## 0. 前提
 
@@ -15,22 +15,20 @@ ls "${DSH_HOME:-$HOME/.dsh}"
 **不需要**装 Go、Node、zstd：rollout 工具是预编译的单文件二进制。
 用桌面版应用也一样——默认装法不经过插件管理，不需要在界面里点。
 
-## 1. 克隆总仓库
+## 1. 装
 
 ```bash
-git clone https://github.com/Luolattee26/dsh-plugins.git ~/src/dsh-plugins
+curl -fsSL https://raw.githubusercontent.com/Luolattee26/dsh-plugins/main/bootstrap.sh | bash
 ```
 
-放在哪都行。默认装法会把模式**复制**进 `~/.dsh/modes`，装完这个目录就可以删。
+它取一份代码到临时目录、装进去、再把临时目录删掉——所以你不用给仓库找地方，
+装完也不会在磁盘上留副本。只想装 Sentinel 就带上参数：`| bash -s -- sentinel`。
 
-## 2. 装
+不想把远程脚本直接交给 `bash` 的，自己取代码装（装完删掉即可）：
 
 ```bash
-cd ~/src/dsh-plugins
-chmod +x install.sh modes/sentinel/scripts/*.sh
-
-./install.sh sentinel        # 只装 Sentinel
-# 或 ./install.sh            # 装这个仓库里的全部
+git clone --depth 1 https://github.com/Luolattee26/dsh-plugins.git /tmp/dsh-plugins
+/tmp/dsh-plugins/install.sh sentinel
 ```
 
 它会做三件事：把 `modes/sentinel` 复制到 `~/.dsh/modes/sentinel`、在
@@ -39,7 +37,7 @@ chmod +x install.sh modes/sentinel/scripts/*.sh
 再跑一遍就是更新，所以升级不用先卸载。开发 Sentinel 本身时用 `./install.sh --link`，
 skill 会直接链到仓库，改文件即时生效（代价是仓库不能删）。
 
-## 3. 重启 DSH 并验证
+## 2. 重启 DSH 并验证
 
 preset 在 DSH 启动时读取，**不重启看不到 Sentinel 模式**。
 
@@ -51,7 +49,7 @@ preset 在 DSH 启动时读取，**不重启看不到 Sentinel 模式**。
 桌面应用的配置，所以那一项靠重启后看模式下拉确认。之后新建会话时**模式下拉里应出现
 Sentinel**。
 
-## 4. 建一个交接区
+## 3. 建一个交接区
 
 ```bash
 modes/sentinel/scripts/init-handoff.sh ~/projects/litepan

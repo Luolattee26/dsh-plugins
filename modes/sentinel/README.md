@@ -20,15 +20,20 @@
 ## 装
 
 ```bash
-git clone https://github.com/Luolattee26/dsh-plugins.git ~/src/dsh-plugins
-cd ~/src/dsh-plugins && ./install.sh sentinel
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/Luolattee26/dsh-plugins/main/bootstrap.sh | bash
+```
+
+```powershell
+# Windows
+irm https://raw.githubusercontent.com/Luolattee26/dsh-plugins/main/bootstrap.ps1 | iex
 ```
 
 装完**重启 DSH**，新建会话时模式下拉里出现 Sentinel。
 
-一条命令，不用点界面：模式被复制到 `~/.dsh/modes/sentinel`，preset 登记在
-`~/.dsh/cordis.patch.yml`，skill 链到复制过去的那份。所以 `~/src/dsh-plugins`
-装完可以删；升级时再 clone 一次跑一遍。完整步骤见
+一条命令，不用点界面：代码取到临时目录、模式被复制到 `~/.dsh/modes/sentinel`、
+preset 登记在 `~/.dsh/cordis.patch.yml`、skill 链到复制过去的那份，最后临时目录删掉。
+所以磁盘上不留副本，升级时再跑一遍即可。完整步骤见
 [docs/install.md](../../docs/install.md) 与 [部署细节](docs/deploy-macos.md)。
 
 ## 怎么用
