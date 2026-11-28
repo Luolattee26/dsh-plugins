@@ -29,7 +29,7 @@ cd ~/src/dsh-plugins && ./install.sh
 | Windows | `.\install.ps1`，参数相同 |
 
 <details>
-<summary><b>⚠️ 别放在 /tmp</b></summary>
+<summary><b>别放在 /tmp</b></summary>
 
 bundle 用 `link:` 装进 DSH profile，**源目录被删，DSH 起不来**。
 用 `~/src/dsh-plugins` 或 `~/Applications/dsh-plugins`。
