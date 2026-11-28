@@ -170,3 +170,14 @@ cd ~/src/dsh-sentinel
 macOS 的**二进制是交叉编译产物**：Mach-O 格式、arm64 / x86_64 架构已核验，
 但没在真机上运行过。首次跑 `./scripts/verify.sh` 如果只有"没有 Codex 记录"这一条提示，
 其余全通过，就说明部署是对的。
+
+**shell 脚本本身也没有被执行验证过。** 开发环境（Windows 上的沙箱）禁止 Git 起子进程，
+`bash -n` 都跑不起来。已做的替代检查：
+
+- 四个 `.sh` 都有 `#!/usr/bin/env bash`
+- 全部以 `set -euo pipefail` 开头
+- 逐行审查过，无 bash 4+ 专有语法（macOS 自带的是 bash 3.2）
+- clone 后换行符确认为 LF、`install.sh` 与 `build.sh` 的 git 模式为 100755
+
+如果 `./install.sh` 报语法错误，把行号和错误贴出来——那是真 bug，不是环境差异。
+

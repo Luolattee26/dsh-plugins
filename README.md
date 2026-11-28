@@ -32,18 +32,27 @@ Sentinel 只处理这两头：输入的编译、输出的解读。中间的执�
 ## 快速开始（macOS）
 
 ```bash
-# 1. 克隆（不要放在项目目录里）
-git clone https://github.com/Luolattee26/dsh-sentinel.git /tmp/dsh-sentinel
-cd /tmp/dsh-sentinel
+# 1. 克隆到不会随手删的位置
+#    （/tmp 重启会清空，而 preset 用 link: 指向源目录，删了 DSH 起不来）
+git clone https://github.com/Luolattee26/dsh-sentinel.git ~/src/dsh-sentinel
+cd ~/src/dsh-sentinel
 
 # 2. 安装
+chmod +x install.sh scripts/*.sh
 ./install.sh
 
 # 3. 验证
-dsh --profile desktop --dump-config | grep preset-sentinel
+./scripts/verify.sh
 ```
 
 装好后在 DSH 里**新建会话，模式选 Sentinel**。
+
+预编译二进制在 git 里存的是 644，`install.sh` 会自动 `chmod +x` 并去掉 macOS 的
+quarantine 标记。**手动跑二进制**时才需要自己 chmod：
+
+```bash
+chmod +x modes/sentinel/skills/sentinel/scripts/bin/codex-rollout-darwin-arm64
+```
 
 详细步骤与排错见 [docs/deploy-macos.md](docs/deploy-macos.md)。
 
