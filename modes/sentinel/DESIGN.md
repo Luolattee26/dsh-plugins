@@ -1,24 +1,4 @@
-# Sentinel 模式：设计与边界
-
-## 一句话
-
-只读的第三方监察：把人的话编译成 Codex 需要的任务书，把 Codex 的输出解读回人话并标出问题。
-它不执行、不改代码、不替 Codex 辩护。
-
-## 三方结构
-
-```
-人  ──人话──▶  Sentinel 编译  ──任务书──▶  Codex
-人  ◀──人话──  Sentinel 解读  ◀──rollout──  Codex
-                    ▲
-              项目代码（只读，用于事实核对）
-```
-
-| 角色 | 职责 | 权限 |
-|---|---|---|
-| 人 | 出意图、做决策、担责 | —— |
-| Codex | 执行、讨论、产出 | 完整执行权 |
-| Sentinel | 编译、翻译、核查、报警 | **只读项目；只写交接区** |
+# Sentinel：设计与边界
 
 ## 四条不再讨论的前提
 
@@ -29,27 +9,7 @@
    否则结论你无法验证，信任问题只是从"信 GPT"挪到"信 DSH"。工具层没有开关。
 4. **被动的监察**：你说"审一下"才读，不做自动监听。
 
-## 两档流程
-
-### `/compile` — 出任务书
-
-1. 读 `project.yml`，取 `project_root`
-2. 扫项目：目录结构、技术栈、与需求相关的既有实现、`AGENTS.md` / `README` 里的约定
-3. 判断版本：默认简洁版；涉及 ≥ 2 个模块、数据结构变更、或有"做错要返工"的关键决策时建议升级
-4. 起草。**只有 Objective 和 Requirements 出自你的原话**，其余按分工填
-5. 自检：每条 Requirement 能否被逐条验证；有没有把假设写成事实
-6. 写 `task-NNNN.md`，输出「我替你做了哪些假设」（≤ 3 行）
-7. **停下**，不自动投递给 Codex
-
-### `/audit` — 审 Codex 的输出
-
-1. 定数据源：你粘贴的文本 > 你指定的路径 > 本项目最新记录
-2. 只读 `message` 与 `custom_tool_call`，**跳过 `reasoning`**
-3. 按六段契约产出报告
-4. 与代码冲突处去读真实文件核实，给出路径与行号；核实不了标 `[未核]`
-5. 写 `audit-NNNN.md`，末段附可直接粘回 Codex 的追问
-
-## 任务书分工
+## 为什么分工是这样
 
 | 节 | 来源 | 性质 |
 |---|---|---|
@@ -57,51 +17,23 @@
 | Requirements | 从用户的话拆成可逐条验证的原子项 | 承重 |
 | Context | 读项目 + 用户的话 | 推导 |
 | Constraints | 项目既有约定 + 用户明说的 | 半推导 |
-| Decision Boundaries | 固定样板 | 常量 |
+| Decision Boundaries / Definition of Done | 固定样板 | 常量 |
 | Deliverables | 用户的话 + 格式约定 | 半承重 |
-| Definition of Done | 固定样板 | 常量 |
 
 你只负责 Objective 和 Requirements。目标不是让你写得更快，是让你**少写四节**。
 
-## 简洁版末尾那行授权语
+## 简洁版末尾那行授权语不能砍
 
-```
+```text
 不确定处先问我；不影响目标和约束的执行细节你自己定；要改需求或改变关键决策先讨论。
 ```
 
-**不能砍。** 简洁版砍掉了 Decision Boundaries 一节，这行是唯一的授权来源。
-丢了它，Codex 只能回来要规格；问得多，你就觉得"它需要更详细的任务书"，然后越写越长——
-这是任务书膨胀的正反馈起点，这行是刹车。
-
-## 审计报告六段契约
-
-```
-## 结论                    一句话
-## 它实际做了什么          ≤ 5 条，只写有证据的动作
-## 虚实分离                表格：它说的 / 实际指什么 / 对应实体（有/无/[未核]）
-## 风险                    ≤ 3 条，标 高/中/低
-## 建议你说的一句话         可直接复制
-## 可直接粘贴给 Codex 的追问
-```
-
-硬约束：**正文 ≤ 40 行，且 ≤ 原文长度的 1/3**。写不满就留空，不许注水。
+简洁版砍掉了 Decision Boundaries 一节，这行是唯一的授权来源。丢了它，Codex 只能回来要规格；
+问得多，你就觉得"它需要更详细的任务书"，然后越写越长——这是任务书膨胀的正反馈起点，这行是刹车。
 
 ## preset 组成
 
-以 DSH 自带的 `standard` 为底板：
-
-| 保留 | 理由 |
-|---|---|
-| `dsh-persona` | 监察官人格，本模式的核心 |
-| `dsh-agent-instructions` | 读项目 `AGENTS.md` 作为约束来源 |
-| `dsh-time-context` | 报告时间戳 |
-| `dsh-tool-fs`（`applyPatch: false`） | 只需要 read |
-| `dsh-tool-fs-search` | glob / grep，事实核对主力 |
-| `dsh-tool-pwsh` / `tool-bash` | 读 Codex 的 JSONL，不走这条路没法自动取数 |
-| `dsh-skill-filesystem` + `dsh-tool-skill` | 交付两档流程与模板 |
-| `dsh-tool-ask-user` | 允许它反问"你是指这个吗" |
-| `dsh-tool-present` | 交付报告文件 |
-| 压缩组 | 读大 rollout 必须 |
+以 DSH 自带的 `standard` 为底板。**拿掉了什么比加了什么更重要**：
 
 | 移除 | 理由 |
 |---|---|
@@ -110,9 +42,12 @@
 | `dsh-tool-todo` | 执行阶段的进度工具，监察阶段没有"待办" |
 | `dsh-tool-goal` / `command-goal` | 属于执行侧，且会引入自动续跑 |
 | `dsh-tool-schedule` / `dsh-tool-jobs` | 不做自动化巡检 |
-| `dsh-tool-office` | 无关 |
+| `dsh-tool-office` / `dsh-tool-web` | 无关 / v1 去掉减少噪音 |
 | `dsh-plugin-manager/tools` | 监察官不该改 profile |
-| `dsh-tool-web` | v1 去掉，减少噪音 |
+
+保留的关键项：`persona`（本模式核心）、`agent-instructions`（读项目约定）、
+`tool-fs`（`applyPatch: false`，只要读）、`tool-fs-search`（事实核对主力）、
+shell 工具（读 Codex 的 JSONL）、`skill-filesystem` + `tool-skill`、压缩组（读大 rollout 必须）。
 
 ## 这个模式最可能的死法
 

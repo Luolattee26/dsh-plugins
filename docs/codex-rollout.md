@@ -1,6 +1,7 @@
 # Codex 记录格式与取数
 
-Sentinel 的 `audit` 要读 Codex 的本地记录。这里记的是**实测过的**格式，以及为什么取数走工具而不是手写脚本。
+Sentinel 的 `audit` 要读 Codex 的本地记录。这份文档是**权威说明**，agent 侧的精简版在
+[skills/sentinel/references](../modes/sentinel/skills/sentinel/references/codex-rollout.md)。
 
 ## 位置
 
@@ -17,48 +18,38 @@ Sentinel 的 `audit` 要读 Codex 的本地记录。这里记的是**实测过�
 | `sessions/` | 291 | 52 MB | 270/298 |
 | `archived_sessions/` | 176 | **410 MB** | 162/169 |
 
-**两处 session id 零交集**：归档是另一批记录，不是副本。而且某个项目最新的记录**可能只在归档里**。
-所以不能跳过归档，否则 audit 会拿旧记录当新故事讲。
+**两处 session id 零交集**：归档是另一批记录。某个项目最新的记录**可能只在归档里**，
+跳过归档会让 audit 拿旧记录当新故事讲。
 
 ## 行结构
 
-每行一个 JSON：
-
-```json
-{ "timestamp": "...", "ordinal": 1, "type": "...", "payload": { ... } }
-```
+每行一个 JSON：`{ "timestamp", "ordinal", "type", "payload" }`。
+`session_meta` 永远是**第一行**，且带 `payload.cwd` —— 这是"按项目筛选"的根据。
 
 | `type` | `payload.type` | 用途 |
 |---|---|---|
-| `session_meta` | —— | `payload.cwd` 决定这条属于哪个项目 |
+| `session_meta` | —— | `cwd` 决定归属 |
 | `response_item` | `message` | 对话正文（主读物） |
-| `response_item` | `custom_tool_call` | 执行了什么命令 |
+| `response_item` | `custom_tool_call` | 执行了什么 |
 | `response_item` | `custom_tool_call_output` | 命令输出 |
 | `response_item` | `reasoning` | 思维链（**默认跳过**） |
-| `event_msg` | `item_completed` / `token_count` / ... | 事件与计量 |
 
-`session_meta` 永远是**第一行**，且带 `cwd` —— 这是"按项目筛选"的根据。
+## 为什么用 Go 写的工具
 
-## 为什么需要工具
+`.jsonl.zst` 要 zstd 解压，而三件事要同时满足：跨平台、用户侧零安装、能从一台机器产出另一平台的产物。
 
-`.jsonl.zst` 要 zstd 解压。三条路：
-
-| 方案 | 跨平台 | 用户侧要装 | 能否从 Windows 产出 Mac 产物 |
-|---|---|---|---|
-| shell + `zstd` CLI | 路径不同 | 解压工具 | —— |
-| Node + `node:zlib`（≥23） | 是 | Node ≥ 23 | 脚本通用 |
-| **Go + klauspost/compress** | 是 | **零** | **能（交叉编译）** |
-| Rust + `zstd` crate | 是 | 需编译 | 不能（crates.io 不可达、无 macOS target） |
-
-选了 Go：编译成不依赖运行时的单文件二进制，2.5 MB，两个平台各一份。
+| 方案 | 用户侧要装 | 能否交叉编译 |
+|---|---|---|
+| shell + `zstd` CLI | 解压工具 | —— |
+| Node + `node:zlib`（≥23） | Node ≥ 23 | 脚本通用 |
+| **Go + klauspost/compress** | **零** | **能** |
+| Rust + `zstd` crate | 需编译 | 不能（开发机 crates.io 不可达） |
 
 ## 只读前 128 KB
 
-判定一条记录属于哪个项目，只需要 `session_meta` 这一行。但为了读它把 104 MB 的文件整个解压是浪费。
+判定归属只需要 `session_meta` 一行，不该为此解压整个文件（单文件最大 104 MB）。
 
-实测：
-
-| 做法 | 结果 |
+| 做法 | 实测 |
 |---|---|
 | 整文件解压取首行 | 单个 104 MB 文件 294 ms |
 | 只读前 128 KB + 流式解压 | **432/432 成功，全部 123 ms** |
@@ -66,9 +57,8 @@ Sentinel 的 `audit` 要读 Codex 的本地记录。这里记的是**实测过�
 
 关键：`klauspost/compress` 的流式解码器在输入不完整时**返回已解出的数据**而不是整体报错。
 
-> 踩过的坑：这个测试不能用随机数据造样本。zstd 按块编码，不可压缩内容的截断点落在块中间时
-> 一个字节都解不出，测到的是假场景。真实 rollout 是重复度很高的 JSONL，首块解压后就是 MB 级文本。
-> 单元测试因此用"结构重复、内容唯一"的 JSONL 建模。
+> 测试上的坑：不能用随机数据造样本。zstd 按块编码，不可压缩内容的截断点落在块中间时
+> 一个字节都解不出，测到的是假场景。单元测试因此用"结构重复、内容唯一"的 JSONL 建模。
 
 ## 用法
 
