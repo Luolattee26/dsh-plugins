@@ -1,7 +1,8 @@
 # 新增条目约定
 
-仓库里每个条目都是一个独立的 DSH bundle：目录里有 `package.json` 和 `cordis.patch.yml`，
-能被 `dsh plugin add <目录>` 直接 link 进 profile。区别只在它**提供什么**。
+仓库里每个条目都是一个独立的 DSH bundle：目录里有 `package.json` 和 `cordis.patch.yml`。
+安装器默认把它整份复制进 `~/.dsh/modes/<名字>`、在 home 补丁层登记，再用 `--bundle`
+也能作为插件包装进 profile（见 [安装与排错](install.md)）。区别只在它**提供什么**。
 
 ## 先判断它是 mode 还是 plugin
 
@@ -20,6 +21,8 @@
 - 文本统一 LF（`.gitattributes` 已钉死），编辑器按 `.editorconfig`
 - shell 脚本：`#!/usr/bin/env bash` + `set -euo pipefail`，**兼容 bash 3.2**（macOS 自带）
 - 路径不要写死开发机的绝对路径；需要用户目录时用 `$DSH_HOME` / `~`
+- 条目的 `cordis.patch.yml` 不能引用自己目录的相对路径：默认装法会把它复制到
+  `~/.dsh/modes/<名字>` 再登记，preset 里只认 shipped 包名或绝对路径
 - 加进根 `install.sh` 的条目表（`MODES` 或 `PLUGINS` 数组），并在根 README 的表格里加一行
 - 不适用的情况要在安装器里**显式跳过并说明**，不要静默失效
 
@@ -66,6 +69,7 @@ mode 是**互斥选择**：一个会话只能用一个。所以宁可一个 mode
 
 ```bash
 ./scripts/verify.sh          # 失败数为 0 才算装好
+.\scripts\verify.ps1         # Windows 上的同一套检查
 ./install.sh --list          # 条目表里能看见
 ```
 

@@ -24,7 +24,12 @@ git clone https://github.com/Luolattee26/dsh-plugins.git ~/src/dsh-plugins
 cd ~/src/dsh-plugins && ./install.sh sentinel
 ```
 
-装完**重启 DSH**，新建会话时模式下拉里出现 Sentinel。完整步骤见 [docs/deploy-macos.md](docs/deploy-macos.md)。
+装完**重启 DSH**，新建会话时模式下拉里出现 Sentinel。
+
+一条命令，不用点界面：模式被复制到 `~/.dsh/modes/sentinel`，preset 登记在
+`~/.dsh/cordis.patch.yml`，skill 链到复制过去的那份。所以 `~/src/dsh-plugins`
+装完可以删；升级时再 clone 一次跑一遍。完整步骤见
+[docs/install.md](../../docs/install.md) 与 [部署细节](docs/deploy-macos.md)。
 
 ## 怎么用
 
@@ -49,7 +54,8 @@ cd ~/src/dsh-plugins && ./install.sh sentinel
 | 开发 Sentinel 自身 | 开发目录 | 同一个目录 |
 
 ```bash
-modes/sentinel/scripts/init-handoff.sh ~/projects/litepan
+modes/sentinel/scripts/init-handoff.sh ~/projects/litepan      # macOS / Linux
+.\modes\sentinel\scripts\init-handoff.ps1 C:\projects\litepan  # Windows
 ```
 
 交接区里的 `project.yml`：
@@ -72,12 +78,12 @@ brief: short               # short = 简洁版任务书；full = 完整版
 ## 结构
 
 ```text
-modes/sentinel/                  ← DSH 直接 link: 的就是这一层
+modes/sentinel/                  安装时整份复制到 ~/.dsh/modes/sentinel
 ├── package.json                 @local/dsh-sentinel-preset
 ├── cordis.patch.yml             preset 定义
 ├── DESIGN.md                    设计前提与失效条件
 ├── docs/deploy-macos.md         部署与排错
-├── scripts/init-handoff.sh      建交接区
+├── scripts/init-handoff.sh      建交接区（Windows 用 init-handoff.ps1）
 └── skills/sentinel/
     ├── SKILL.md                 两档流程 + 输出契约
     ├── templates/               任务书两份 + 追问模板
@@ -105,6 +111,7 @@ macOS 和 Windows 都**不需要装运行时**：
 
 ## 已知限制
 
-- preset 通过 `link:` 装入 profile，**仓库路径不能删**
+- 默认装法把模式复制进 `~/.dsh`，仓库可删；只有 `--bundle` / `--link` 要靠 `link:`
+  引用仓库，那时仓库不能删
 - 只在 Windows 上验证过；macOS 二进制是交叉编译产物，格式已核验但未在真机运行
 - 交接区位置与"只读"靠约定，不靠强制

@@ -2,6 +2,7 @@
 
 ```bash
 ./init-handoff.sh ~/projects/litepan
+# Windows: .\init-handoff.ps1 C:\projects\litepan
 # 产出 ~/projects/.litepan-sentinel/project.yml
 ```
 

@@ -20,19 +20,27 @@ cd ~/src/dsh-plugins && ./install.sh
 
 装完**重启 DSH**，新建会话时模式下拉里出现 Sentinel。
 
+一条命令，不用点界面。装的东西都在 `~/.dsh` 里：`modes/sentinel`、
+`cordis.patch.yml` 里的一段登记、一条 skill 链接——所以 **clone 可以删**，
+升级时再 clone 一次跑一遍即可。
+
 | | |
 |---|---|
 | 只装一个 | `./install.sh sentinel` |
 | 列出可装项 | `./install.sh --list` |
 | 卸载 | `./install.sh --uninstall [名称]` |
-| 装后自检 | `./scripts/verify.sh` |
-| Windows | `.\install.ps1`，参数相同 |
+| 装后自检 | `./scripts/verify.sh`（macOS / Linux） |
+| Windows | `.\install.ps1`，参数相同；自检 `.\scripts\verify.ps1` |
+| 想出现在「插件」页 | `./install.sh --bundle`（代价：仓库不能删） |
+
+细节与排错见 [安装与排错](docs/install.md)。
 
 <details>
-<summary><b>别放在 /tmp</b></summary>
+<summary><b>仓库能不能删</b></summary>
 
-bundle 用 `link:` 装进 DSH profile，**源目录被删，DSH 起不来**。
-用 `~/src/dsh-plugins` 或 `~/Applications/dsh-plugins`。
+默认的一键方式把模式**复制**进 `~/.dsh`，仓库删了也不影响。只有两种方式要靠 `link:`
+引用仓库，不能删：`--bundle`（插件包方式）和 `--link`（开发用）。
+所以默认方式放在 `/tmp` 里跑一次也没问题。
 
 </details>
 

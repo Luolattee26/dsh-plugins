@@ -1,20 +1,19 @@
 # 在 macOS 上部署 Sentinel
 
-从零到能用的完整步骤。已经装好 DSH 的话跳到[第 3 步](#3-安装-sentinel-模式)。
+从零到能用的完整步骤。已经装好 DSH 的话跳到[第 2 步](#2-装)。
 
 ## 0. 前提
 
 ```bash
-# DSH 是否可用
+# 是否有命令行
 dsh --version
 
-# profile 在哪（默认 desktop）
-ls "${DSH_HOME:-$HOME/.dsh}/profiles"
+# DSH 数据目录在哪（默认 ~/.dsh）
+ls "${DSH_HOME:-$HOME/.dsh}"
 ```
 
-如果 `dsh` 不在 PATH 里，先找到它的安装位置再加进去。
-
-**不需要**装 Go、Node、zstd —— rollout 工具是预编译的单文件二进制。
+**不需要**装 Go、Node、zstd：rollout 工具是预编译的单文件二进制。
+用桌面版应用也一样——默认装法不经过插件管理，不需要在界面里点。
 
 ## 1. 克隆总仓库
 
@@ -22,25 +21,9 @@ ls "${DSH_HOME:-$HOME/.dsh}/profiles"
 git clone https://github.com/Luolattee26/dsh-plugins.git ~/src/dsh-plugins
 ```
 
-> **不要**放在 `/tmp`（macOS 重启会清空）。bundle 是用 `link:` 装进 profile 的，
-> **源目录被删，DSH 就起不来**。
->
-> 推荐：`~/src/dsh-plugins` 或 `~/Applications/dsh-plugins`。
+放在哪都行。默认装法会把模式**复制**进 `~/.dsh/modes`，装完这个目录就可以删。
 
-## 2. 选一个 profile
-
-```bash
-# 看现有的
-ls "${DSH_HOME:-$HOME/.dsh}/profiles"
-
-# 没有 desktop 就建一个
-dsh --profile desktop --from-default-profile web
-```
-
-Sentinel 是加进现有 profile 的**一个 mode**，不是独立 profile。你平时开 DSH 用哪个 profile，
-就装到哪个。
-
-## 3. 安装 Sentinel 模式
+## 2. 装
 
 ```bash
 cd ~/src/dsh-plugins
@@ -50,77 +33,58 @@ chmod +x install.sh modes/sentinel/scripts/*.sh
 # 或 ./install.sh            # 装这个仓库里的全部
 ```
 
-装到别的 profile：
+它会做三件事：把 `modes/sentinel` 复制到 `~/.dsh/modes/sentinel`、在
+`~/.dsh/cordis.patch.yml` 里登记这个 preset、把 `~/.dsh/skills/sentinel` 链到复制过去的那份。
 
-```bash
-DSH_PROFILE=myprofile ./install.sh sentinel
-```
+再跑一遍就是更新，所以升级不用先卸载。开发 Sentinel 本身时用 `./install.sh --link`，
+skill 会直接链到仓库，改文件即时生效（代价是仓库不能删）。
 
-安装器做四件事：把 `modes/sentinel` 链进 profile、把 skill 链到 `~/.dsh/skills/sentinel`、
-给二进制加执行权限并去掉 quarantine 标记、跑一遍自检。
-
-## 4. 重启 DSH 并验证
+## 3. 重启 DSH 并验证
 
 preset 在 DSH 启动时读取，**不重启看不到 Sentinel 模式**。
 
 ```bash
-# 方式一：自带脚本逐项检查
 ./scripts/verify.sh
-
-# 方式二：直接看配置里有没有
-dsh --profile desktop --dump-config | grep preset-sentinel
 ```
 
-看到 `preset-sentinel` 就说明装载成功。新建会话时**模式下拉里应出现 Sentinel**。
+判定标准是「失败 0」。desktop profile 上会有一行提示「preset 由应用读取」——命令行读不到
+桌面应用的配置，所以那一项靠重启后看模式下拉确认。之后新建会话时**模式下拉里应出现
+Sentinel**。
 
-## 5. 建一个交接区
+## 4. 建一个交接区
 
 ```bash
 modes/sentinel/scripts/init-handoff.sh ~/projects/litepan
+# 或者用装好的那份：
+~/.dsh/modes/sentinel/scripts/init-handoff.sh ~/projects/litepan
 ```
 
 产出 `~/projects/.litepan-sentinel/`，里面是 `project.yml`。
 
 **关键一步**：开 Sentinel 会话时，工作区要指向**交接区**，不是项目目录。
-这是"项目只读"的实现方式——DSH 的写权限按工作区划定，项目在工作区外就自动只读。
+这是「项目只读」的实现方式——DSH 的写权限按工作区划定，项目在工作区外就自动只读。
 
 ## 常见问题
-
-### `dsh plugin add` 失败
-
-手动装：
-
-```bash
-cd "${DSH_HOME:-$HOME/.dsh}/profiles/desktop"
-dsh plugin --profile desktop add ~/src/dsh-plugins/modes/sentinel
-```
-
-然后确认 `package.json` 里两处都有：
-
-```json
-{
-  "dependencies": {
-    "@local/dsh-sentinel-preset": "link:/Users/you/src/dsh-plugins/modes/sentinel"
-  },
-  "dsh": {
-    "profile": {
-      "bundles": [
-        "@deepseek-ai/dsh-base",
-        "@local/dsh-sentinel-preset"
-      ]
-    }
-  }
-}
-```
-
-`dsh plugin add` 只负责装依赖，**不一定会自动登记到 `bundles`**——漏了这一步，
-依赖装了但模式不出现。
 
 ### 模式下拉里没有 Sentinel
 
 1. 重启 DSH（不是刷新页面）
-2. `dsh --profile desktop --dump-config | grep preset-sentinel`
-3. 有配置但界面没有 → 换个新会话，旧会话持有旧配置
+2. `grep preset-sentinel ~/.dsh/cordis.patch.yml` 有没有
+3. 有登记但界面没有 → 换个新会话，旧会话持有旧配置
+
+### 想让 Sentinel 出现在「插件」页
+
+用插件包方式：
+
+```bash
+./install.sh --bundle
+```
+
+它把 Sentinel 作为插件包装进 profile，插件页里能看见、能开关；代价是 profile 用 `link:`
+引用仓库，**仓库不能删**。桌面版应用那边这一步只能在界面里点（命令行的 `dsh plugin`
+对 `desktop` 会被 DSH 拒绝），脚本会把路径给你。
+
+两种方式不能同时装，preset 会重复——脚本会拦下来。
 
 ### 二进制被 Gatekeeper 拦
 
@@ -129,55 +93,57 @@ dsh plugin --profile desktop add ~/src/dsh-plugins/modes/sentinel
 ```
 
 ```bash
-xattr -d com.apple.quarantine modes/sentinel/skills/sentinel/scripts/bin/codex-rollout-darwin-*
+xattr -d com.apple.quarantine ~/.dsh/modes/sentinel/skills/sentinel/scripts/bin/codex-rollout-darwin-*
 ```
 
-`install.sh` 已经做了这步。如果仍被拦，是下载路径带了隔离属性：
+如果仍被拦，是下载路径带了隔离属性：
 
 ```bash
 xattr -dr com.apple.quarantine ~/src/dsh-plugins
 ```
+
+用 `--bundle` 方式时装的是仓库那份，路径换成 `~/src/dsh-plugins/modes/sentinel/...`。
 
 ### selftest 报"未找到任何 rollout 文件"
 
 不是安装问题——这台 Mac 上还没跑过 Codex，或者 Codex 的记录不在 `~/.codex`。
 用过 Codex 之后自然就有。`verify.sh` 把这种情况算"提示"而不是"失败"。
 
-### profile 起不来了
+### DSH 起不来了
 
-多半是仓库目录被移动或删除，而 `link:` 还指向旧路径。恢复：
+先看 `~/.dsh/cordis.patch.yml`，把 `# >>> dsh-plugins:sentinel` 到
+`# <<< dsh-plugins:sentinel` 之间那一段删掉（脚本每次改都会留 `.bak-时间戳`）。
 
-```bash
-cd ~/.dsh/profiles/desktop
-dsh plugin --profile desktop add /新路径/dsh-plugins/modes/sentinel
-```
-
-实在不行，从 `package.json` 里删掉 `@local/dsh-sentinel-preset` 两处，DSH 就能起来，
-再重新安装。
+插件包方式则多半是 `link:` 指向的仓库被移动或删除：编辑
+`~/.dsh/profiles/<名字>/package.json`，删掉 `@local/dsh-sentinel-preset` 的依赖和
+bundles 条目，DSH 就能起来。
 
 ## 卸载
 
 ```bash
 cd ~/src/dsh-plugins
-./install.sh --uninstall sentinel   # 只卸 Sentinel
-./install.sh --uninstall            # 卸全部
+./install.sh --uninstall           # 卸全部
+./install.sh --uninstall sentinel  # 只卸 Sentinel
 ```
 
-之后仓库目录可自行删除。
+一键方式会删掉登记那一段、`~/.dsh/modes/sentinel` 和 skill 链接；`cordis.patch.yml`
+里如果只剩我们那一段，文件会一并删掉。
 
 ## 已知未验证项
 
-这套流程在 Windows 上验证过（DSH profile 加载、467 个真实 Codex 记录、rollout 工具 selftest 7/7），
-macOS 的**二进制是交叉编译产物**：Mach-O 格式、arm64 / x86_64 架构已核验，
-但没在真机上运行过。首次跑 `./scripts/verify.sh` 如果只有"没有 Codex 记录"这一条提示，
-其余全通过，就说明部署是对的。
+这套流程在 Windows 上验证过（DSH profile 加载、467 个真实 Codex 记录、rollout 工具
+selftest 7/7）；一键方式用 DSH 0.2.2-rc.5 自己的 `--dump-config` 在临时 DSH_HOME 里
+确认过：装完 `preset-sentinel` 出现在 home 补丁层，卸载后消失。
 
-**shell 脚本本身也没有被执行验证过。** 开发环境（Windows 沙箱）里所有 bash 都起不来：
-Git Bash、scoop 的 `sh` 都报 `couldn't create signal pipe`，WSL 被拒，`bash -n` 也跑不了。
-已做的替代检查：
+macOS 的**二进制是交叉编译产物**：Mach-O 格式、arm64 / x86_64 架构已核验，
+但没在真机上运行过。首次跑 `./scripts/verify.sh` 如果只有「没有 Codex 记录」
+「preset 由应用读取」这类提示，失败为 0，就说明部署是对的。
+
+**shell 脚本没有在 macOS 上跑过。** 已在 Git Bash 下用假 DSH_HOME 跑过两条装法
+（一键 / 插件包）的安装、更新、冲突、卸载和拒绝写坏补丁文件这些分支。已做的替代检查：
 
 - 所有 `.sh` 都有 `#!/usr/bin/env bash`
-- 全部以 `set -euo pipefail` 开头
+- 全部以 `set -euo pipefail` 开头（`verify.sh` 用 `set -uo pipefail`，它要跑完全部检查再汇总）
 - 逐行审查过，无 bash 4+ 专有语法（macOS 自带的是 bash 3.2）；空数组展开用了
   `${PLUGINS[@]+"${PLUGINS[@]}"}`，避免 `set -u` 下未定义变量报错
 - clone 后换行符确认为 LF、`install.sh` 与 `build.sh` 的 git 模式为 100755
