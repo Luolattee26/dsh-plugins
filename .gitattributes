@@ -1,0 +1,11 @@
+# 文本统一用 LF，否则 macOS 上的 .sh 会因 CRLF 报 bad interpreter
+* text=auto eol=lf
+
+# 预编译二进制：不做任何换行或 diff 处理
+*.exe binary
+*-darwin-arm64 binary
+*-darwin-amd64 binary
+*-linux-amd64 binary
+
+# shell 脚本必须可执行（写入 git 模式 100755）
+*.sh text eol=lf

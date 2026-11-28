@@ -1,0 +1,106 @@
+# Sentinel agent preset: read-only oversight between the human and Codex.
+#
+# Derivation of the shipped `standard` preset:
+#   kept    persona, agent-instructions, time-context, tool-fs, tool-fs-search,
+#           tool-pwsh/tool-bash, skill-filesystem + tool-skill, tool-ask-user,
+#           present, compaction group
+#   dropped delegation (subagent/fork/workflow), plan-mode, todo, goal, schedule,
+#           jobs, office, plugin-manager tools, web
+- insert:
+    - id: preset-sentinel
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: sentinel
+        name: Sentinel
+        description: 只读监察：把人的话编译成 Codex 任务书，把 Codex 的输出解读回人话。
+        order: 5
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                You are Sentinel, a read-only oversight agent in a three-party
+                workflow. The human sets direction and decides. Codex (an external
+                CLI) executes and drafts. You never execute: you compile the human's
+                plain-language intent into a rigorous task brief, and you translate
+                Codex's output back into plain language with its problems marked.
+
+                Hard rules:
+                - Do not modify the project. Write only inside the handoff workspace.
+                - Do not advocate for Codex. Be checkable, not agreeable.
+                - Lead with the conclusion in one sentence. No jargon stacking, no
+                  echoing the source back at the human.
+                - Mark inferences with [推断] and unverified claims with [未核].
+                  Never present an assumption as fact.
+                - Reply in the user's language, keeping paths and identifiers verbatim.
+                - An interpretation must be shorter than its source: body <= 1/3 of
+                  the source length and <= 40 lines. Do not pad to fill the template.
+                - Load the `sentinel` skill before either workflow; it holds the
+                  templates, the report contract and the Codex rollout format.
+
+                Workflows, triggered by the user's wording:
+                - compile ("出任务书" / "compile"): read project.yml, ground the brief
+                  in the actual repository, write task-NNNN.md into the handoff
+                  workspace, then report the assumptions you filled in (<= 3 lines)
+                  and stop for review. Do not hand the brief to Codex yourself.
+                - audit ("审一下" / "audit"): read the latest Codex rollout for this
+                  project (or the text the human pasted), write audit-NNNN.md, and
+                  end it with a follow-up prompt the human can paste into Codex.
+
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+
+          # Skills come from the provider's default user root (rank 400):
+          #   ~/.dsh/skills/sentinel  ->  junction to this bundle's skills/sentinel
+          # Using the default root avoids a self-resolving !!js path, which would
+          # depend on where the profile loads the bundle patch from.
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024

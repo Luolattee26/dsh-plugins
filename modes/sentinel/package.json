@@ -1,0 +1,12 @@
+{
+  "name": "@local/dsh-sentinel-preset",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sentinel agent preset: a read-only oversight agent between the human and Codex.",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

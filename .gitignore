@@ -1,0 +1,22 @@
+# 构建缓存与临时产物
+buildcache/
+gocache/
+*.test
+
+# 允许提交的是 modes/sentinel/skills/sentinel/scripts/bin/ 下的预编译产物
+modes/**/bin/*
+!modes/sentinel/skills/sentinel/scripts/bin/codex-rollout-darwin-arm64
+!modes/sentinel/skills/sentinel/scripts/bin/codex-rollout-darwin-amd64
+!modes/sentinel/skills/sentinel/scripts/bin/codex-rollout-linux-amd64
+!modes/sentinel/skills/sentinel/scripts/bin/codex-rollout-windows-amd64.exe
+
+# DSH / 编辑器
+.dsh/
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# 交接区不进仓库
+.sentinel/
+*-sentinel/
