@@ -289,8 +289,8 @@ install_patch() {
   if [ "$LINK_MODE" -eq 1 ]; then
     say '    开发模式（--link）：skill 直接链到仓库，仓库不能删。'
   else
-    say '    这个 clone 可以删了：装的那份在 ~/.dsh/modes/ 里，不引用仓库。'
-    say '    升级：再 clone 一次，跑一遍本脚本。'
+    say '    这份代码装完就没用了：模式在 ~/.dsh/modes/ 里，不引用它。'
+    say '    升级时再取一次代码，跑一遍。'
   fi
 }
 

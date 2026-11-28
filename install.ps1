@@ -288,8 +288,8 @@ function Install-Patch($e) {
   if ($Link) {
     Say '    开发模式（-Link）：skill 直接链到仓库，仓库不能删。'
   } else {
-    Say '    这个 clone 可以删了：装的那份在 ~/.dsh/modes/ 里，不引用仓库。'
-    Say '    升级：再 clone 一次，跑一遍本脚本。'
+    Say '    这份代码装完就没用了：模式在 ~/.dsh/modes/ 里，不引用它。'
+    Say '    升级时再取一次代码，跑一遍。'
   }
 }
 
